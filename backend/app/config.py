@@ -30,10 +30,12 @@ class Source:
     title: str
     author: str
     madhhab: str
-    # True: every blank-line paragraph is its own unit, so no chunk ever crosses it (Al-Akhdari,
-    # whose file is split by hand). False: a blank line after an unfinished sentence is a page
-    # break and is glued back (Al-Risala).
-    paragraph_units: bool = False
+    # How the text file is cut into chunks:
+    # "auto":  a blank line after an unfinished sentence is a page break and is glued back; units
+    #          are cut into ~chunk_target_chars chunks on ruling markers (Al-Risala, not cleaned yet).
+    # "lines": the file is cleaned by hand — a blank line separates paragraphs (what the reader
+    #          shows) and EVERY LINE IS ONE RULING = ONE CHUNK (Al-Akhdari).
+    chunking: str = "auto"
 
 
 @dataclass(frozen=True)
@@ -82,7 +84,7 @@ class Settings:
         Source("risala", BACKEND_DIR / "data" / "al_risala.txt",
                "الرسالة", "ابن أبي زيد القيرواني", "maliki"),
         Source("akhdari", BACKEND_DIR / "data" / "al_akhdari.txt",
-               "مختصر الأخضري", "عبد الرحمن الأخضري", "maliki", paragraph_units=True),
+               "مختصر الأخضري", "عبد الرحمن الأخضري", "maliki", chunking="lines"),
     ))
 
     def missing(self) -> list[str]:

@@ -98,7 +98,7 @@ def old_akhdari_text(ref: str = "origin/main") -> str:
 def old_settings(old_text: str):
     tmp = Path("/tmp/al_akhdari_main.txt")
     tmp.write_text(old_text, encoding="utf-8")
-    sources = tuple(dataclasses.replace(s, path=tmp, paragraph_units=False) if s.key == "akhdari" else s
+    sources = tuple(dataclasses.replace(s, path=tmp, chunking="auto") if s.key == "akhdari" else s
                     for s in settings.sources)
     return dataclasses.replace(settings, sources=sources)
 

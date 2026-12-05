@@ -4,9 +4,12 @@ Vocabulary
 - bab:     a chapter, detected from header lines starting with «باب».
 - unit:    a block about one topic: one blank-line paragraph in Al-Akhdari (split by hand), a
            whole bab in Al-Risala (whose blank lines are page breaks, re-joined here).
-- segment: smallest piece — a sentence, or the text between two ruling markers («ومن», «وأما»…).
-- chunk:   a few consecutive segments of one unit (~chunk_target_chars), overlapping by
-           segment_overlap. Chunks are what gets embedded; units are what the reader shows.
+- segment: smallest piece — one line = one ruling in a file cleaned by hand (chunking="lines");
+           otherwise a sentence, or the text between two ruling markers («ومن», «وأما»…).
+- chunk:   chunking="lines": exactly one segment (one ruling), no overlap.
+           chunking="auto": a few consecutive segments of one unit (~chunk_target_chars),
+           overlapping by segment_overlap.
+           Chunks are what gets embedded; units are what the reader shows.
 """
 from __future__ import annotations
 
@@ -47,16 +50,25 @@ def split_into_babs(text: str) -> list[tuple[str, str]]:
     return babs
 
 
-def split_into_units(body: str, keep_paragraphs: bool = False) -> list[str]:
-    """Blank lines are real paragraph breaks OR page breaks (mid-sentence): glue the latter back.
-    keep_paragraphs=True: every blank-line paragraph stays its own unit (text split by hand)."""
+def split_into_line_units(body: str) -> list[list[str]]:
+    """File cleaned by hand: blank lines separate paragraphs (units), each line is one ruling."""
+    units = []
+    for p in re.split(r"\n\s*\n", body):
+        lines = [re.sub(r"\s+", " ", line).strip() for line in p.splitlines()]
+        lines = [line for line in lines if line]
+        if lines:
+            units.append(lines)
+    return units
+
+
+def split_into_units(body: str) -> list[str]:
+    """Blank lines are real paragraph breaks OR page breaks (mid-sentence): glue the latter back."""
     units: list[str] = []
     for p in re.split(r"\n\s*\n", body):
         p = re.sub(r"\s+", " ", p).strip()
         if not p:
             continue
-        if (units and not keep_paragraphs
-                and not units[-1].endswith(END_PUNCT) and not TITLE_LIKE.match(p)):
+        if units and not units[-1].endswith(END_PUNCT) and not TITLE_LIKE.match(p):
             units[-1] += " " + p
         else:
             units.append(p)
@@ -164,18 +176,25 @@ def build_corpus(settings: Settings) -> Corpus:
             bab = {"index": b, "title": bab_title, "unit_keys": []}
             book.babs.append(bab)
             current = ""
-            for u, unit_text in enumerate(split_into_units(body, src.paragraph_units)):
+            by_lines = src.chunking == "lines"
+            if by_lines:   # one line = one ruling = one segment
+                pieces = [(" ".join(lines), lines) for lines in split_into_line_units(body)]
+            else:
+                pieces = [(t, split_into_segments(t, settings.max_segment_chars))
+                          for t in split_into_units(body)]
+            for u, (unit_text, segs) in enumerate(pieces):
                 section, current = unit_section(unit_text, current, bab_title)
-                segs = split_into_segments(unit_text, settings.max_segment_chars)
                 if not segs:
                     continue
                 number += 1
                 key = f"{src.key}-{b:02d}-{u:03d}"
                 units[key] = Unit(key, src.key, b, bab_title, section, number, segs)
                 bab["unit_keys"].append(key)
-                for k, (a, z) in enumerate(pack(segs, settings.chunk_target_chars, settings.segment_overlap)):
+                ranges = ([(i, i + 1) for i in range(len(segs))] if by_lines
+                          else pack(segs, settings.chunk_target_chars, settings.segment_overlap))
+                for k, (a, z) in enumerate(ranges):
                     chunk_text = " ".join(segs[a:z])
-                    if len(chunk_text) < settings.min_chunk_chars:
+                    if len(chunk_text) < settings.min_chunk_chars and not by_lines:  # a ruling is never dropped
                         continue
                     chunks.append(Chunk(
                         id=f"{key}-{k:02d}",
@@ -191,7 +210,7 @@ def build_corpus(settings: Settings) -> Corpus:
     fingerprint = hashlib.md5(("".join(raw_texts) + repr((
         settings.cf_embed_model, settings.chunk_target_chars, settings.max_segment_chars,
         settings.segment_overlap, settings.min_chunk_chars, MARKERS,
-        [s.paragraph_units for s in settings.sources]))).encode()).hexdigest()
+        [s.chunking for s in settings.sources]))).encode()).hexdigest()
     return Corpus(books, units, chunks, fingerprint)
 
 
