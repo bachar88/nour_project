@@ -36,6 +36,7 @@ from scripts.compare_chunking import PROPOSED
 
 BACKEND = Path(__file__).resolve().parents[1]
 GOLDEN = BACKEND / "eval" / "golden.jsonl"
+RETRIEVAL_SET = BACKEND / "eval" / "retrieval_set.jsonl"   # 70 more questions, tagged by style
 EXTRA_OUT_OF_SCOPE = ["ما مقدار زكاة الفطر؟", "ما حكم صيام يوم عاشوراء؟", "ما هي شروط صحة البيع؟"]
 QWEN_INSTRUCTION = "Given a question about Maliki fiqh of prayer, retrieve the passage that answers it"
 
@@ -180,18 +181,28 @@ class Local:
 KINDS = {"cloudflare": Cloudflare, "gemini": Gemini, "openai": OpenAI, "local": Local}
 
 
-def test_set(chunks):
-    """Questions with their expected sentences, mapped to the chunks that contain them."""
-    golden = [json.loads(l) for l in GOLDEN.read_text(encoding="utf-8").splitlines() if l.strip()]
-    cases = [(c["question"], c.get("expected_groups") or [c["expected_evidence"]])
+def _read(path):
+    return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()] if path.exists() else []
+
+
+def test_set(chunks, extended: bool = True):
+    """Questions with their expected sentences, mapped to the chunks that contain them.
+    extended=False: only the first 30 (golden.jsonl + PROPOSED); True: + eval/retrieval_set.jsonl."""
+    golden = _read(GOLDEN)
+    cases = [(c["question"], c.get("expected_groups") or [c["expected_evidence"]], "first 30")
              for c in golden if not c.get("out_of_scope")]
-    seen = {q for q, _ in cases}
-    cases += [(q, g) for q, g in PROPOSED if q not in seen]
-    out, skipped = [], []
-    for q, groups in cases:
-        rel = [{i for i, c in enumerate(chunks) if any(find_quote_spans(c.text, e) for e in g)} for g in groups]
-        (out if all(rel) else skipped).append({"question": q, "relevant": rel})
+    seen = {q for q, *_ in cases}
+    cases += [(q, g, "first 30") for q, g in PROPOSED if q not in seen]
     oos = [c["question"] for c in golden if c.get("out_of_scope")] + EXTRA_OUT_OF_SCOPE
+    if extended:
+        extra = _read(RETRIEVAL_SET)
+        cases += [(c["question"], c.get("expected_groups") or [c["expected_evidence"]], c.get("style", "?"))
+                  for c in extra if not c.get("out_of_scope")]
+        oos += [c["question"] for c in extra if c.get("out_of_scope")]
+    out, skipped = [], []
+    for q, groups, style in cases:
+        rel = [{i for i, c in enumerate(chunks) if any(find_quote_spans(c.text, e) for e in g)} for g in groups]
+        (out if all(rel) else skipped).append({"question": q, "relevant": rel, "style": style})
     return out, oos, skipped
 
 
@@ -246,13 +257,26 @@ def _disagreements(results, cases):
             print(f"  {cells}   {c['question']}")
 
 
-def run(models=None, embedders=None, bm25=None) -> dict:
+def _by_style(results, cases):
+    styles = list(dict.fromkeys(c["style"] for c in cases))
+    names = sorted(results, key=lambda n: -results[n]["hit@3"])
+    print("\nhit@3 by question style (how many questions of each style):")
+    print(f"  {'retrieval':26s}" + "".join(f"{s[:10]:>12s}" for s in styles))
+    print(f"  {'':26s}" + "".join(f"{'(' + str(sum(c['style'] == s for c in cases)) + ')':>12s}" for s in styles))
+    for n in names:
+        rk = np.array(results[n]["ranks"])
+        cells = [np.mean([r <= 3 for r, c in zip(rk, cases) if c["style"] == s]) for s in styles]
+        print(f"  {n:26s}" + "".join(f"{v:12.0%}" for v in cells))
+
+
+def run(models=None, embedders=None, bm25=None, extended: bool = True, show_disagreements: bool = False) -> dict:
     """models: names from MODELS (default: the hosted ones). embedders: {name: object with
     queries(texts) and docs(texts)} to test something else (used by the tests).
-    bm25: list of stemming modes ("none", "light", "root") — adds BM25 alone and each model + BM25 (RRF)."""
+    bm25: list of stemming modes ("none", "light", "root") — adds BM25 alone and each model + BM25 (RRF).
+    extended: use the 100-question set (False: the first 30 only). show_disagreements: per-question ranks."""
     corpus = build_corpus(settings)
     chunks = corpus.chunks
-    cases, oos, skipped = test_set(chunks)
+    cases, oos, skipped = test_set(chunks, extended)
     print(f"{len(chunks)} chunks · {len(cases)} questions with an expected sentence · "
           f"{len(oos)} questions outside the books")
     for s_ in skipped:
@@ -297,6 +321,8 @@ def run(models=None, embedders=None, bm25=None) -> dict:
     if hybrid:
         _table(hybrid, "With BM25 (keyword search), merged by RRF")
     every = {**results, **hybrid}
-    if len(every) > 1:
+    if every:
+        _by_style(every, cases)
+    if show_disagreements and len(every) > 1:
         _disagreements(every, cases)
     return {"cases": [c["question"] for c in cases], "out_of_scope": oos, "results": every}
