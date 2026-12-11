@@ -12,7 +12,7 @@ For each model:
 
 In the admin notebook (after steps 1 and 2):
     from scripts.compare_embeddings import run
-    report = run()                                  # the hosted models (Cloudflare + Gemini if its key is set)
+    report = run()                                  # hosted: Cloudflare + Gemini / OpenAI if their keys are set
     report = run(models=["e5-large", "minilm"])     # models run inside Colab (downloads, slower without GPU)
 """
 from __future__ import annotations
@@ -41,12 +41,16 @@ MODELS = {
     "embeddinggemma": dict(kind="cloudflare", model="@cf/google/embeddinggemma-300m",
                            q="task: search result | query: ", d="title: none | text: "),
     "gemini-001": dict(kind="gemini", model="gemini-embedding-001", note="needs GEMINI_API_KEY"),
+    "openai-3-small": dict(kind="openai", model="text-embedding-3-small", note="needs OPENAI_API_KEY (paid)"),
     "e5-large": dict(kind="local", model="intfloat/multilingual-e5-large", q="query: ", d="passage: "),
-    "minilm": dict(kind="local", model="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"),
+    "all-minilm-v2": dict(kind="local", model="sentence-transformers/all-MiniLM-L6-v2",
+                          note="trained on English only"),
+    "minilm": dict(kind="local", model="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+                   note="multilingual MiniLM"),
     "gate-arabert": dict(kind="local", model="Omartificial-Intelligence-Space/GATE-AraBert-v1",
                          note="Arabic-only, trained for similarity"),
 }
-HOSTED = ["bge-m3", "qwen3-0.6b", "embeddinggemma", "gemini-001"]
+HOSTED = ["bge-m3", "qwen3-0.6b", "embeddinggemma", "gemini-001", "openai-3-small"]
 
 
 def _norm(m) -> np.ndarray:
@@ -122,6 +126,26 @@ class Gemini:
         return self._embed(texts, "RETRIEVAL_DOCUMENT")
 
 
+class OpenAI:
+    URL = "https://api.openai.com/v1/embeddings"
+
+    def __init__(self, cfg):
+        key = os.environ.get("OPENAI_API_KEY")
+        if not key:
+            raise RuntimeError("OPENAI_API_KEY is not set (platform.openai.com → API keys; needs a few cents of credit)")
+        self.cfg = cfg
+        self.http = httpx.Client(timeout=120, headers={"Authorization": f"Bearer {key}"})
+
+    def _embed(self, texts):
+        out = []
+        for i in range(0, len(texts), 100):
+            body = _post(self.http, self.URL, {"model": self.cfg["model"], "input": texts[i:i + 100]})
+            out.extend(d["embedding"] for d in sorted(body["data"], key=lambda d: d["index"]))
+        return out
+
+    queries = docs = _embed   # no query/document prompts for this model
+
+
 class Local:
     def __init__(self, cfg):
         from sentence_transformers import SentenceTransformer
@@ -134,7 +158,7 @@ class Local:
         return self.model.encode([self.cfg.get("d", "") + t for t in texts], batch_size=16)
 
 
-KINDS = {"cloudflare": Cloudflare, "gemini": Gemini, "local": Local}
+KINDS = {"cloudflare": Cloudflare, "gemini": Gemini, "openai": OpenAI, "local": Local}
 
 
 def test_set(chunks):
