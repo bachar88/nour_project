@@ -37,3 +37,8 @@ def test_root_links_word_forms():
 def test_rrf_rewards_agreement():
     assert rrf([1, 2, 3], [3, 1, 2])[0] == 1          # 1st and 2nd beats 3rd and 1st
     assert set(rrf([1, 2], [3])) == {1, 2, 3}
+
+
+def test_rrf_weights():
+    assert rrf([1, 2], [2, 1])[0] in (1, 2)                       # equal weights: a tie
+    assert rrf([1, 2], [2, 1], weights=[1.0, 0.5])[0] == 1        # first list counts more

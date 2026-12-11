@@ -92,12 +92,14 @@ class BM25:
         return out
 
 
-def rrf(*rankings: list[int], k: int = 60) -> list[int]:
+def rrf(*rankings: list[int], k: int = 60, weights: list[float] | None = None) -> list[int]:
     """Reciprocal rank fusion: merge several rankings (lists of doc indexes, best first).
-    Each list gives a document 1/(k + rank) points; the points are added. k=60 is the usual value:
-    being 1st instead of 2nd matters, but a document ranked well by BOTH lists wins."""
+    Each list gives a document weight/(k + rank) points; the points are added. k=60 is the usual value:
+    being 1st instead of 2nd matters, but a document ranked well by BOTH lists wins.
+    weights: how much each list counts (default 1 each); e.g. [1, 0.5] = the 2nd list counts half."""
+    weights = weights or [1.0] * len(rankings)
     points: dict[int, float] = {}
-    for ranking in rankings:
+    for ranking, w in zip(rankings, weights):
         for rank, doc in enumerate(ranking, 1):
-            points[doc] = points.get(doc, 0.0) + 1.0 / (k + rank)
+            points[doc] = points.get(doc, 0.0) + w / (k + rank)
     return sorted(points, key=lambda d: -points[d])

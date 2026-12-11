@@ -269,11 +269,13 @@ def _by_style(results, cases):
         print(f"  {n:26s}" + "".join(f"{v:12.0%}" for v in cells))
 
 
-def run(models=None, embedders=None, bm25=None, extended: bool = True, show_disagreements: bool = False) -> dict:
+def run(models=None, embedders=None, bm25=None, extended: bool = True, show_disagreements: bool = False,
+        bm25_weights=(1.0, 0.5)) -> dict:
     """models: names from MODELS (default: the hosted ones). embedders: {name: object with
     queries(texts) and docs(texts)} to test something else (used by the tests).
     bm25: list of stemming modes ("none", "light", "root") — adds BM25 alone and each model + BM25 (RRF).
-    extended: use the 100-question set (False: the first 30 only). show_disagreements: per-question ranks."""
+    extended: use the 100-question set (False: the first 30 only). show_disagreements: per-question ranks.
+    bm25_weights: how much BM25 counts in the merge, the embedding counting 1 (1.0 = equal, 0.5 = half)."""
     corpus = build_corpus(settings)
     chunks = corpus.chunks
     cases, oos, skipped = test_set(chunks, extended)
@@ -315,9 +317,11 @@ def run(models=None, embedders=None, bm25=None, extended: bool = True, show_disa
         hybrid[f"BM25 {mode} alone"] = {**metrics(ranks_of_right(lex, cases)), "note": "keywords only"}
         for name, r in dense.items():
             dense_orders = np.argsort(-r["_sims"], axis=1)[:len(cases)]
-            fused = [rrf(list(map(int, o)), l) for o, l in zip(dense_orders, lex)]
-            hybrid[f"{name} + BM25 {mode}"] = {**metrics(ranks_of_right(fused, cases)), "dim": r["dim"],
-                                               "note": "RRF"}
+            for w in bm25_weights:
+                fused = [rrf(list(map(int, o)), l, weights=[1.0, w]) for o, l in zip(dense_orders, lex)]
+                label = f"{name} + BM25 {mode}" + ("" if w == 1.0 else f" ×{w:g}")
+                hybrid[label] = {**metrics(ranks_of_right(fused, cases)), "dim": r["dim"],
+                                 "note": "RRF" if w == 1.0 else f"RRF, BM25 counts {w:g}"}
     if hybrid:
         _table(hybrid, "With BM25 (keyword search), merged by RRF")
     every = {**results, **hybrid}
