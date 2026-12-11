@@ -10,10 +10,14 @@ For each model:
   in/out separation      how well the top score alone tells an answerable question from one outside the
                          books (1.0 = a threshold separates them perfectly, 0.5 = no better than chance)
 
+With bm25=[...], each model is also scored together with BM25 keyword search (app/bm25.py): the two
+rankings are merged with reciprocal rank fusion (RRF), as the site would do it.
+
 In the admin notebook (after steps 1 and 2):
     from scripts.compare_embeddings import run
     report = run()                                  # hosted: Cloudflare + Gemini / OpenAI if their keys are set
     report = run(models=["e5-large", "minilm"])     # models run inside Colab (downloads, slower without GPU)
+    report = run(models=["bge-m3", "e5-large"], bm25=["light", "root"])   # + hybrid with BM25
 """
 from __future__ import annotations
 
@@ -25,6 +29,7 @@ from pathlib import Path
 import httpx
 import numpy as np
 
+from app.bm25 import BM25, rrf
 from app.chunking import build_corpus, find_quote_spans
 from app.config import settings
 from scripts.compare_chunking import PROPOSED
@@ -49,7 +54,17 @@ MODELS = {
                    note="multilingual MiniLM"),
     "gate-arabert": dict(kind="local", model="Omartificial-Intelligence-Space/GATE-AraBert-v1",
                          note="Arabic-only, trained for similarity"),
+    # Arabic models trained for retrieval (run in Colab)
+    "muffakir-v2": dict(kind="local", model="mohamed2811/Muffakir_Embedding_V2",
+                        note="Arabic, BGE-M3 fine-tuned for RAG"),
+    "aragemma": dict(kind="local", model="Omartificial-Intelligence-Space/AraGemma-Embedding-300m",
+                     note="Arabic, EmbeddingGemma fine-tuned"),
+    "arabic-retrieval": dict(kind="local", model="omarelshehy/Arabic-Retrieval-v1.0", note="Arabic, retrieval"),
+    "silma": dict(kind="local", model="silma-ai/silma-embeddding-matryoshka-v0.1", note="Arabic"),
+    "sa-retrieval": dict(kind="local", model="Omartificial-Intelligence-Space/SA-Retrieval-Embeddings-0.2B",
+                         note="Arabic (Saudi dialect), retrieval"),
 }
+ARABIC = ["muffakir-v2", "aragemma", "arabic-retrieval", "silma", "sa-retrieval"]
 HOSTED = ["bge-m3", "qwen3-0.6b", "embeddinggemma", "gemini-001", "openai-3-small"]
 
 
@@ -152,9 +167,13 @@ class Local:
         self.cfg, self.model = cfg, SentenceTransformer(cfg["model"])
 
     def queries(self, texts):
+        if "q" not in self.cfg and hasattr(self.model, "encode_query"):   # the model's own query prompt, if any
+            return self.model.encode_query(texts, batch_size=16)
         return self.model.encode([self.cfg.get("q", "") + t for t in texts], batch_size=16)
 
     def docs(self, texts):
+        if "d" not in self.cfg and hasattr(self.model, "encode_document"):
+            return self.model.encode_document(texts, batch_size=16)
         return self.model.encode([self.cfg.get("d", "") + t for t in texts], batch_size=16)
 
 
@@ -176,64 +195,108 @@ def test_set(chunks):
     return out, oos, skipped
 
 
+def ranks_of_right(orders, cases) -> np.ndarray:
+    """orders[i]: doc indexes for question i, best first. Rank of the right chunk (every group needed)."""
+    out = []
+    for order, case in zip(orders, cases):
+        pos = {d: r + 1 for r, d in enumerate(order)}
+        out.append(max(min(pos.get(d, 10**6) for d in grp) for grp in case["relevant"]))
+    return np.array(out)
+
+
+def metrics(ranks, separation=None) -> dict:
+    return {"hit@1": float(np.mean(ranks <= 1)), "hit@3": float(np.mean(ranks <= 3)),
+            "hit@5": float(np.mean(ranks <= 5)), "MRR": float(np.mean(np.where(ranks <= 10, 1.0 / ranks, 0.0))),
+            "separation": separation, "ranks": ranks.tolist()}
+
+
+def separation(top_in, top_out) -> float:
+    return float(np.mean([[1.0 if a > b else 0.5 if a == b else 0.0 for b in top_out] for a in top_in]))
+
+
 def score(q_vecs, d_vecs, cases, n_oos):
     sims = q_vecs @ d_vecs.T                      # cosine (all vectors normalized)
-    order = np.argsort(-sims, axis=1)
-    ranks = []
-    for i, case in enumerate(cases):
-        pos = {d: r + 1 for r, d in enumerate(order[i])}
-        ranks.append(max(min(pos[d] for d in grp) for grp in case["relevant"]))  # every group must be found
-    ranks = np.array(ranks)
     top = sims.max(axis=1)
-    inside, outside = top[:len(cases)], top[len(cases):len(cases) + n_oos]
-    auc = float(np.mean([[1.0 if a > b else 0.5 if a == b else 0.0 for b in outside] for a in inside]))
-    return {"hit@1": np.mean(ranks <= 1), "hit@3": np.mean(ranks <= 3), "hit@5": np.mean(ranks <= 5),
-            "MRR": float(np.mean(np.where(ranks <= 10, 1.0 / ranks, 0.0))), "separation": auc,
-            "ranks": ranks.tolist(), "top_in": inside.tolist(), "top_out": outside.tolist()}
+    r = metrics(ranks_of_right(np.argsort(-sims, axis=1)[:len(cases)], cases),
+                separation(top[:len(cases)], top[len(cases):len(cases) + n_oos]))
+    return {**r, "top_in": top[:len(cases)].tolist(), "top_out": top[len(cases):].tolist(), "_sims": sims}
 
 
-def run(models=None, embedders=None) -> dict:
+def _table(results, title):
+    line = "─" * 92
+    print(f"\n{title}\n{line}\n{'retrieval':26s} {'dim':>5s} {'hit@1':>7s} {'hit@3':>7s} {'hit@5':>7s} {'MRR':>6s} "
+          f"{'in/out sep.':>12s}   note\n{line}")
+    for name, r in sorted(results.items(), key=lambda kv: (-kv[1]["hit@3"], -kv[1]["MRR"])):
+        sep = f"{r['separation']:.2f}" if r.get("separation") is not None else "—"
+        dim = str(r["dim"]) if r.get("dim") else "—"
+        note = MODELS.get(name, {}).get("note", r.get("note", ""))
+        print(f"{name:26s} {dim:>5s} {r['hit@1']:7.0%} {r['hit@3']:7.0%} {r['hit@5']:7.0%} "
+              f"{r['MRR']:6.2f} {sep:>12s}   {note}")
+    print(line)
+
+
+def _disagreements(results, cases):
+    names = list(results)
+    print("\nRank of the right chunk, where they disagree (— = not in the top 10):")
+    print("  " + "  ".join(f"{n[:12]:>12s}" for n in names) + "   question")
+    for i, c in enumerate(cases):
+        rk = [results[n]["ranks"][i] for n in names]
+        if len({min(r, 4) for r in rk}) > 1:
+            cells = "  ".join(f"{(str(r) if r <= 10 else '—'):>12s}" for r in rk)
+            print(f"  {cells}   {c['question']}")
+
+
+def run(models=None, embedders=None, bm25=None) -> dict:
     """models: names from MODELS (default: the hosted ones). embedders: {name: object with
-    queries(texts) and docs(texts)} to test something else (used by the tests)."""
+    queries(texts) and docs(texts)} to test something else (used by the tests).
+    bm25: list of stemming modes ("none", "light", "root") — adds BM25 alone and each model + BM25 (RRF)."""
     corpus = build_corpus(settings)
     chunks = corpus.chunks
     cases, oos, skipped = test_set(chunks)
     print(f"{len(chunks)} chunks · {len(cases)} questions with an expected sentence · "
           f"{len(oos)} questions outside the books")
-    for s in skipped:
-        print(f"   (skipped, expected sentence not inside one chunk: {s['question']})")
+    for s_ in skipped:
+        print(f"   (skipped, expected sentence not inside one chunk: {s_['question']})")
     questions = [c["question"] for c in cases] + oos
+    texts = [c.embed_text for c in chunks]
     todo = embedders or {name: None for name in (models or HOSTED)}
 
-    results = {}
+    dense = {}
     for name, emb in todo.items():
         t0 = time.time()
         try:
             emb = emb or KINDS[MODELS[name]["kind"]](MODELS[name])
-            d = _norm(emb.docs([c.embed_text for c in chunks]))
+            d = _norm(emb.docs(texts))
             q = _norm(emb.queries(questions))
         except Exception as e:  # a missing key or a model that fails must not stop the others
-            print(f"   {name}: skipped — {e}")
+            print(f"   {name}: skipped — {str(e)[:200]}")
             continue
-        results[name] = {**score(q, d, cases, len(oos)), "dim": d.shape[1], "seconds": time.time() - t0}
-        print(f"   {name}: done in {results[name]['seconds']:.0f} s")
+        dense[name] = {**score(q, d, cases, len(oos)), "dim": d.shape[1], "seconds": time.time() - t0}
+        print(f"   {name}: done in {dense[name]['seconds']:.0f} s")
 
-    line = "─" * 84
-    print(f"\n{line}\n{'model':16s} {'dim':>5s} {'hit@1':>7s} {'hit@3':>7s} {'hit@5':>7s} {'MRR':>6s} "
-          f"{'in/out sep.':>12s}   note\n{line}")
-    for name, r in sorted(results.items(), key=lambda kv: (-kv[1]["hit@3"], -kv[1]["MRR"])):
-        note = MODELS.get(name, {}).get("note", "")
-        print(f"{name:16s} {r['dim']:5d} {r['hit@1']:7.0%} {r['hit@3']:7.0%} {r['hit@5']:7.0%} "
-              f"{r['MRR']:6.2f} {r['separation']:12.2f}   {note}")
-    print(line)
+    results = {k: {kk: vv for kk, vv in v.items() if kk != "_sims"} for k, v in dense.items()}
+    _table(results, "Embedding alone")
 
-    if len(results) > 1:  # where the models disagree: rank of the right chunk per question
-        names = list(results)
-        print(f"\nRank of the right chunk, where the models disagree (— = not in the top 10):")
-        print("  " + "  ".join(f"{n[:10]:>10s}" for n in names) + "   question")
-        for i, c in enumerate(cases):
-            rk = [results[n]["ranks"][i] for n in names]
-            if len({min(r, 4) for r in rk}) > 1:
-                cells = "  ".join(f"{(str(r) if r <= 10 else '—'):>10s}" for r in rk)
-                print(f"  {cells}   {c['question']}")
-    return {"cases": [c["question"] for c in cases], "out_of_scope": oos, "results": results}
+    hybrid = {}
+    for mode in bm25 or []:
+        try:
+            index = BM25(texts, stem=mode)
+        except ImportError:
+            print(f"   BM25 {mode}: skipped — pip install nltk")
+            continue
+        lex = []
+        for c in cases:
+            sc = np.array(index.scores(c["question"]))
+            lex.append([int(i) for i in np.argsort(-sc) if sc[i] > 0])   # only passages sharing a word
+        hybrid[f"BM25 {mode} alone"] = {**metrics(ranks_of_right(lex, cases)), "note": "keywords only"}
+        for name, r in dense.items():
+            dense_orders = np.argsort(-r["_sims"], axis=1)[:len(cases)]
+            fused = [rrf(list(map(int, o)), l) for o, l in zip(dense_orders, lex)]
+            hybrid[f"{name} + BM25 {mode}"] = {**metrics(ranks_of_right(fused, cases)), "dim": r["dim"],
+                                               "note": "RRF"}
+    if hybrid:
+        _table(hybrid, "With BM25 (keyword search), merged by RRF")
+    every = {**results, **hybrid}
+    if len(every) > 1:
+        _disagreements(every, cases)
+    return {"cases": [c["question"] for c in cases], "out_of_scope": oos, "results": every}
