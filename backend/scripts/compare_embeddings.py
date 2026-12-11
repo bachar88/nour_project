@@ -325,4 +325,5 @@ def run(models=None, embedders=None, bm25=None, extended: bool = True, show_disa
         _by_style(every, cases)
     if show_disagreements and len(every) > 1:
         _disagreements(every, cases)
-    return {"cases": [c["question"] for c in cases], "out_of_scope": oos, "results": every}
+    return {"cases": [c["question"] for c in cases], "styles": [c["style"] for c in cases],
+            "out_of_scope": oos, "results": every}
