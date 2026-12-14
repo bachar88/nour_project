@@ -30,7 +30,8 @@ class FakeEmbedder:
 class MemoryStore:
     """Same .match() contract as SupabaseStore, over chunks held in memory."""
     def __init__(self, corpus: Corpus, embedder):
-        self.rows = [{"id": c.id, "unit_key": c.metadata["unit_key"], "madhhab": c.metadata["madhhab"],
+        self.rows = [{"id": c.id, "unit_key": c.metadata["unit_key"], "book_key": c.metadata["book_key"],
+                      "madhhab": c.metadata["madhhab"],
                       "seg_start": c.metadata["seg_start"], "seg_end": c.metadata["seg_end"], "text": c.text}
                      for c in corpus.chunks]
         self.vecs = embedder.encode([c.embed_text for c in corpus.chunks])
@@ -54,6 +55,8 @@ class MemoryStore:
         return row
 
     def select(self, table, **params):
+        if table == "chunks":   # what the API loads for BM25 (texts only, no vectors)
+            return [dict(r) for r in self.rows]
         return list(getattr(self, "tables", {}).get(table, []))
 
     def match_corrections(self, embedding, madhhab, count):

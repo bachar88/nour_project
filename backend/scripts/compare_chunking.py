@@ -143,7 +143,7 @@ def run(llm: bool = False, sleep: float = 15.0, embedder=None, llm_client=None) 
     for c in cases():
         r = {k: e.retrieve(c["question"], "maliki") for k, e in engines.items()}
         rows.append({**c, "old": hit(c, r["old"]["passages"]), "new": hit(c, r["new"]["passages"]),
-                     "top_old": r["old"]["candidates"][0]["score"], "top_new": r["new"]["candidates"][0]["score"]})
+                     "top_old": r["old"]["top_score"] or 0.0, "top_new": r["new"]["top_score"] or 0.0})
     print(f"\n{LINE}\n1. Retrieval — the expected sentence is in the passages sent to the model")
     for src in ("golden", "proposed"):
         sub = [x for x in rows if x["from"] == src]

@@ -53,7 +53,7 @@ def show_retrieval(engine: RagEngine, questions: list[str], top: int = 5, madhha
     for n, q in enumerate(questions, 1):
         r = open_engine.retrieve(q, madhhab)
         cands, passages = r["candidates"], r["passages"]
-        best = cands[0]["score"] if cands else 0.0
+        best = r["top_score"] or 0.0
         gated = best < s.min_cosine_score
         sent_units = {p["metadata"]["unit_key"] for p in passages}
         # same rule as RagEngine.select_context: within COSINE_MARGIN of the best, at most MAX_K
