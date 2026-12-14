@@ -5,6 +5,7 @@ import logging
 import re
 import time
 
+from .bm25 import BM25, rrf
 from .chunking import Corpus, find_quote_spans, normalize_ar
 from . import learning
 from .config import Settings
@@ -46,9 +47,44 @@ class RagEngine:
         self.embedder, self.store, self.llm = embedder, store, llm
 
     # ---------- retrieval ----------
+    # ---------- BM25 (keyword search) ----------
+    def lexical(self):
+        """BM25 index over the chunks stored in Supabase (texts only), built on first use.
+        None when BM25 is off or cannot be built: the search then uses the vectors alone."""
+        if not self.settings.use_bm25:
+            return None
+        if getattr(self, "_lexical", None) is None:
+            try:
+                rows = self.store.select("chunks", select="id,unit_key,book_key,seg_start,seg_end,text")
+                rows = [r for r in rows if r["unit_key"] in self.corpus.units]
+                texts = []
+                for r in rows:   # same text as the one embedded: «bab › section: chunk»
+                    u = self.corpus.units[r["unit_key"]]
+                    texts.append(f"{u.bab_title} › {u.section}: {r['text']}")
+                self._lexical = {"ids": [r["id"] for r in rows],
+                                 "madhhab": [self.corpus.books[r["book_key"]].madhhab for r in rows],
+                                 "index": BM25(texts, stem=self.settings.bm25_stem)}
+                log.info("BM25 index: %d chunks (%s)", len(rows), self.settings.bm25_stem)
+            except Exception:  # never break answering because of BM25
+                log.exception("BM25 index could not be built: vector search only")
+                self._lexical = False
+        return self._lexical or None
+
     def retrieve(self, query: str, madhhab: str) -> dict:
         q_vec = self.embedder.encode([normalize_ar(query)])[0]
-        rows = self.store.match(q_vec, madhhab, self.settings.fetch_k)
+        lex = self.lexical()
+        # hybrid: ask for the cosine of every chunk, so each fused candidate keeps its real score
+        count = max(self.settings.fetch_k, len(lex["ids"])) if lex else self.settings.fetch_k
+        rows = self.store.match(q_vec, madhhab, count)
+        top = max((float(r["similarity"]) for r in rows), default=None)
+        if lex:
+            scores = lex["index"].scores(query)
+            ranked = sorted((i for i, s in enumerate(scores) if s > 0 and lex["madhhab"][i] == madhhab),
+                            key=lambda i: -scores[i])
+            by_id = {r["id"]: r for r in rows}
+            dense = [r["id"] for r in sorted(rows, key=lambda r: -float(r["similarity"]))]
+            fused = rrf(dense, [lex["ids"][i] for i in ranked], weights=[1.0, self.settings.bm25_weight])
+            rows = [by_id[i] for i in fused if i in by_id]
         cands = []
         for r in rows:
             unit = self.corpus.units.get(r["unit_key"])
@@ -59,18 +95,25 @@ class RagEngine:
                 "book_key": unit.book_key, "book": book.title, "author": book.author,
                 "bab_index": unit.bab_index, "bab_title": unit.bab_title, "section": unit.section,
                 "unit_key": unit.key, "seg_start": r["seg_start"], "seg_end": r["seg_end"]}})
-        cands.sort(key=lambda c: -c["score"])
-        return {"candidates": cands, "passages": self.select_context(cands), "query_vector": q_vec}
+        if not lex:
+            cands.sort(key=lambda c: -c["score"])
+        return {"candidates": cands, "passages": self.select_context(cands, hybrid=bool(lex)),
+                "query_vector": q_vec, "top_score": top}
 
-    def select_context(self, cands: list[dict]) -> list[dict]:
-        """Keep only chunks close to the best one (max_k), merge, and respect a size budget.
-        A fixed large TOP_K feeds the model near-miss rulings, which it then mixes in."""
+    def select_context(self, cands: list[dict], hybrid: bool = False) -> list[dict]:
+        """Keep only the best chunks (max_k), merge, and respect a size budget.
+        A fixed large TOP_K feeds the model near-miss rulings, which it then mixes in.
+        Vectors only: candidates sorted by cosine, kept within cosine_margin of the best.
+        Hybrid: candidates already in fused (RRF) order, the first max_k are kept."""
         if not cands:
             return []
-        s, top = self.settings, cands[0]["score"]
+        s, top = self.settings, max(c["score"] for c in cands)
         if top < s.min_cosine_score:  # gate: nothing relevant enough → abstain without calling the LLM
             return []
-        kept = [c for c in cands if c["score"] >= top - s.cosine_margin][:s.max_k]
+        if hybrid:
+            kept = cands[:s.max_k]
+        else:
+            kept = [c for c in cands if c["score"] >= top - s.cosine_margin][:s.max_k]
         out, total = [], 0
         for p in self.merge_hits(kept):
             if out and total + len(p["text"]) > s.max_context_chars:
@@ -163,7 +206,7 @@ class RagEngine:
         result = {"question": question, "madhhab": madhhab, "answer": ABSTAIN_TEXT, "raw": "",
                   "evidence": [], "grounding": "n/a", "abstained": None,
                   "passages": [self._public_passage(p) for p in passages], "tokens": 0, "corrections_used": [],
-                  "top_score": round(r["candidates"][0]["score"], 4) if r["candidates"] else None}
+                  "top_score": round(r["top_score"], 4) if r["top_score"] is not None else None}
         if not passages:
             result["abstained"] = "retrieval"
         else:

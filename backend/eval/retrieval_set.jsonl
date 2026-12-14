@@ -1,0 +1,84 @@
+{"question": "ما هي فرائض الوضوء؟", "madhhab": "maliki", "expected_evidence": ["فرائض الوضوء سبع"], "style": "direct"}
+{"question": "نسيت أن أمسح رأسي في الوضوء ولم أتذكر إلا بعد مدة طويلة وقد صليت، ماذا أفعل؟", "madhhab": "maliki", "expected_evidence": ["وإن طال فعله وحده وأعاد ما صلى قبله"], "style": "situation"}
+{"question": "تذكرت المضمضة وأنا أغسل وجهي، هل أرجع إليها؟", "madhhab": "maliki", "expected_evidence": ["فلا يرجع إليهما حتى يتم وضوءه"], "style": "situation"}
+{"question": "هل يجب تخليل اللحية في الوضوء؟", "madhhab": "maliki", "expected_evidence": ["ويجب تخليل اللحية الخفيفة في الوضوء دون الكثيفة"], "style": "direct"}
+{"question": "ما هي الأحداث التي تنقض الوضوء؟", "madhhab": "maliki", "expected_evidence": ["فالأحداث: البول والغائط والريح والمذي والودي"], "style": "direct"}
+{"question": "هل يبطل النوم الطهارة؟", "madhhab": "maliki", "expected_evidence": ["والأسباب: النوم الثقيل والإغماء"], "style": "paraphrase"}
+{"question": "شكيت إذا وضوئي انتقض ولا، شنوة نعمل؟", "madhhab": "maliki", "expected_evidence": ["ومن شك في حدث وجب عليه الوضوء"], "style": "dialect"}
+{"question": "هل يجوز لمن ليس على طهارة أن يلمس المصحف؟", "madhhab": "maliki", "expected_evidence": ["ولا مس نسخة القرآن العظيم ولا جلدها"], "style": "paraphrase"}
+{"question": "ما الذي يوجب الغسل؟", "madhhab": "maliki", "expected_evidence": ["يجب الغسل من ثلاثة أشياء: الجنابة والحيض والنفاس"], "style": "direct"}
+{"question": "رأيت في المنام أني أجامع ولم أجد شيئا عند الاستيقاظ، هل علي غسل؟", "madhhab": "maliki", "expected_evidence": ["ومن رأى في منامه كأنه يجامع ولم يخرج منه مني فلا شيء عليه"], "style": "situation"}
+{"question": "وجدت في ثوبي أثر مني يابس ولا أعرف متى أصابني، ماذا أفعل؟", "madhhab": "maliki", "expected_evidence": ["اغتسل وأعاد ما صلى من آخر نومة نامها فيه"], "style": "situation"}
+{"question": "ما هي فرائض الغسل؟", "madhhab": "maliki", "expected_evidence": ["فرائض الغسل: النية عند الشروع والفور والدلك والعموم"], "style": "direct"}
+{"question": "من الذي يجوز له التيمم للنافلة؟", "madhhab": "maliki", "expected_evidence": ["والمريض لفريضة أو نافلة"], "style": "paraphrase"}
+{"question": "بماذا يجوز التيمم؟", "madhhab": "maliki", "expected_evidence": ["والصعيد هو التراب والطوب، والحجر، والثلج"], "style": "direct"}
+{"question": "هل يجوز أن أصلي فرضين بتيمم واحد؟", "madhhab": "maliki", "expected_evidence": ["ولا تصلى فريضتان بتيمم واحد"], "style": "situation"}
+{"question": "ما الذي يحرم على المرأة الحائض؟", "madhhab": "maliki", "expected_evidence": ["ولا يحل للحائض صلاة ولا صوم ولا طواف"], "style": "paraphrase"}
+{"question": "هل تقضي الحائض الصلاة التي تركتها أيام حيضها؟", "madhhab": "maliki", "expected_evidence": ["وعليها قضاء الصوم دون الصلاة"], "style": "paraphrase"}
+{"question": "النفساء إذا انقطع عنها الدم قبل تمام الستين يوما ماذا تفعل؟", "madhhab": "maliki", "expected_evidence": ["فإذا انقطع الدم قبلها ولو في يوم الولادة، اغتسلت وصلت"], "style": "direct"}
+{"question": "ما الوقت المختار لصلاة العشاء؟", "madhhab": "maliki", "expected_evidence": ["والمختار للعشاء من مغيب الشفق إلى ثلث الليل الأول"], "style": "direct"}
+{"question": "ما حكم من أخر الصلاة حتى خرج وقتها؟", "madhhab": "maliki", "expected_evidence": ["ومن أخر الصلاة حتى خرج وقتها فعليه ذنب عظيم"], "style": "direct"}
+{"question": "ثوبي فيه نجاسة وما عنديش ماء ولا ثوب آخر والوقت قرب يخرج، شنوة نعمل؟", "madhhab": "maliki", "expected_evidence": ["وخاف خروج الوقت صلى بنجاسته"], "style": "dialect"}
+{"question": "من لم يجد ما يستر عورته كيف يصلي؟", "madhhab": "maliki", "expected_evidence": ["ومن لم يجد ما يستر به عورته صلى عريانا"], "style": "direct"}
+{"question": "هل تكره الصلاة بالسروال وحده؟", "madhhab": "maliki", "expected_evidence": ["وتكره الصلاة في السراويل، إلا إذا كان فوقها شيء"], "style": "paraphrase"}
+{"question": "هل يقول الإمام آمين بعد الفاتحة؟", "madhhab": "maliki", "expected_evidence": ["ولا يقولها الإمام إلا في قراءة السر", "ولا يقولها الإمام فيما جهر فيه"], "style": "paraphrase"}
+{"question": "هل تقرأ البسملة في صلاة الفريضة؟", "madhhab": "maliki", "expected_evidence": ["والبسملة والتعوذ في الفريضة ويجوزان في النفل", "لا تستفتح ببسم الله الرحمن الرحيم في أم القرآن"], "style": "direct"}
+{"question": "لا أستطيع الوقوف وحدي في الصلاة إلا متكئا على شيء، كيف أصلي الفريضة؟", "madhhab": "maliki", "expected_evidence": ["أولها القيام بغير استناد ثم القيام باستناد"], "style": "situation"}
+{"question": "هل يجوز أن أصلي النافلة جالسا وأنا أقدر على القيام؟", "madhhab": "maliki", "expected_evidence": ["وأما النافلة فيجوز للقادر على القيام أن يصليها جالسا"], "style": "situation"}
+{"question": "علي أربع صلوات فائتة، هل أصليها قبل صلاة الوقت؟", "madhhab": "maliki", "expected_evidence": ["ومن كانت عليه أربع صلوات فأقل صلاها قبل الحاضرة"], "style": "situation"}
+{"question": "لا أعرف كم صلاة فاتتني، ماذا أفعل؟", "madhhab": "maliki", "expected_evidence": ["ومن نسي عدد ما عليه من القضاء صلى عددا لا يبقى معه شك"], "style": "situation"}
+{"question": "ما حكم سجود السهو؟", "madhhab": "maliki", "expected_evidence": ["وسجود السهو في الصلاة سنة"], "style": "direct"}
+{"question": "هل يجبر سجود السهو ترك ركن من أركان الصلاة؟", "madhhab": "maliki", "expected_evidence": ["ومن نقص فريضة فلا يجزيه السجود عنها"], "style": "paraphrase"}
+{"question": "قرأت جهرا في صلاة الظهر سهوا، متى أسجد للسهو؟", "madhhab": "maliki", "expected_evidence": ["ومن جهر في السر سجد بعد السلام"], "style": "situation"}
+{"question": "زدت ركعة في صلاتي سهوا، ماذا علي؟", "madhhab": "maliki", "expected_evidence": ["ومن زاد في الصلاة ركعة أو ركعتين سجد بعد السلام"], "style": "situation"}
+{"question": "كيف يتعامل كثير الشك مع الوسوسة في صلاته؟", "madhhab": "maliki", "expected_evidence": ["والموسوس يترك الوسوسة من قلبه"], "style": "paraphrase"}
+{"question": "كررت الفاتحة سهوا، شنوة يلزمني؟", "madhhab": "maliki", "expected_evidence": ["ومن كرر الفاتحة ساهيا سجد بعد السلام"], "style": "dialect"}
+{"question": "هل يبطل التبسم الصلاة؟", "madhhab": "maliki", "expected_evidence": ["ولا شيء عليه في التبسم"], "style": "direct"}
+{"question": "عطست في الصلاة، هل أقول الحمد لله؟", "madhhab": "maliki", "expected_evidence": ["ومن عطس في صلاته فلا يشتغل بالحمد"], "style": "situation"}
+{"question": "تلفتت وأنا نصلي، صلاتي باطلة؟", "madhhab": "maliki", "expected_evidence": ["ومن التفت في الصلاة ساهيا فلا شيء عليه، وإن تعمد فهو مكروه"], "style": "dialect"}
+{"question": "هل تصح صلاة من لبس الحرير؟", "madhhab": "maliki", "expected_evidence": ["ومن صلى بحرير أو ذهب"], "style": "paraphrase"}
+{"question": "ناداني شخص وأنا أصلي فقلت سبحان الله، هل صلاتي صحيحة؟", "madhhab": "maliki", "expected_evidence": ["ومن ناداه أحد فقال له: سبحان الله كره وصحت صلاته"], "style": "situation"}
+{"question": "نسيت آية في القراءة ولم يصحح لي أحد، ماذا أفعل؟", "madhhab": "maliki", "expected_evidence": ["ترك تلك الآية وقرأ ما بعدها"], "style": "situation"}
+{"question": "صححت قراءة شخص يصلي بجانبي وهو ليس إمامي، هل تبطل صلاتي؟", "madhhab": "maliki", "expected_evidence": ["ومن فتح على غير إمامه بطلت صلاته"], "style": "paraphrase"}
+{"question": "نسيت الركوع وتذكرته وأنا ساجد، ماذا أفعل؟", "madhhab": "maliki", "expected_evidence": ["ومن نسي الركوع وتذكره في السجود رجع قائما"], "style": "situation"}
+{"question": "نسيت سجدة وتذكرتها بعد أن قمت للركعة الموالية، كيف أصلح صلاتي؟", "madhhab": "maliki", "expected_evidence": ["ومن نسي سجدة واحدة وتذكرها بعد قيامه رجع جالسا وسجدها"], "style": "situation"}
+{"question": "ما حكم من سلم وهو غير متأكد أنه أتم صلاته؟", "madhhab": "maliki", "expected_evidence": ["ومن سلم شاكا في كمال صلاته بطلت صلاته"], "style": "paraphrase"}
+{"question": "الإمام زاد سجدة ثالثة، شنوة نعمل؟", "madhhab": "maliki", "expected_evidence": ["وإذا زاد الإمام سجدة ثالثة فسبح به ولا تسجد معه"], "style": "dialect"}
+{"question": "سلم الإمام قبل أن يكمل الصلاة، ماذا يفعل من خلفه؟", "madhhab": "maliki", "expected_evidence": ["وإذا سلم الإمام قبل كمال الصلاة سبح به من خلفه"], "style": "direct"}
+{"question": "هل لصلاة المغرب وقت واحد أم أكثر؟", "madhhab": "maliki", "expected_evidence": ["وليس لها إلا وقت واحد لا تؤخر عنه"], "style": "direct"}
+{"question": "هل يجوز الأذان قبل دخول الوقت؟", "madhhab": "maliki", "expected_evidence": ["ولا يؤذن لصلاة قبل وقتها إلا الصبح"], "style": "direct"}
+{"question": "المرا لازمها تأذن وتقيم كي تصلي وحدها؟", "madhhab": "maliki", "expected_evidence": ["وأما المرأة فإن أقامت فحسن"], "style": "dialect"}
+{"question": "ما الكلمة التي يدخل بها المصلي في الصلاة؟", "madhhab": "maliki", "expected_evidence": ["والإحرام في الصلاة أن تقول الله أكبر"], "style": "paraphrase"}
+{"question": "هل يجوز أن تكون المرأة إماما؟", "madhhab": "maliki", "expected_evidence": ["تؤم المرأة في فريضة ولا نافلة"], "style": "paraphrase"}
+{"question": "صليت الظهر وحدي ثم وجدت جماعة تصليها، هل أعيدها معهم؟", "madhhab": "maliki", "expected_evidence": ["فله أن يعيد في الجماعة للفضل في ذلك إلا المغرب وحدها"], "style": "situation"}
+{"question": "ما أقل ما يجزئ المرأة من اللباس في الصلاة؟", "madhhab": "maliki", "expected_evidence": ["وأقل ما يجزى للمراة من اللباس في الصلاة الدرع الحصيف"], "style": "direct"}
+{"question": "هل يجوز الجمع بين المغرب والعشاء في المطر؟", "madhhab": "maliki", "expected_evidence": ["ورخص في الجمع بين المغرب والعشاء ليلة المطر"], "style": "paraphrase"}
+{"question": "هل يجوز للمسافر أن يجمع بين الظهر والعصر؟", "madhhab": "maliki", "expected_evidence": ["وإذا جد السير بالمسافر فله أن يجمع بين الصلاتين"], "style": "direct"}
+{"question": "طهرت الحائض وبقي من النهار قدر خمس ركعات، ماذا تصلي؟", "madhhab": "maliki", "expected_evidence": ["خمس ركعات صلت الظهر والعصر"], "style": "situation"}
+{"question": "هل يجوز صلاة النافلة في السيارة أثناء السفر؟", "madhhab": "maliki", "expected_evidence": ["وللمسافر أن يتنفل على دابته في سفره"], "style": "paraphrase"}
+{"question": "نزل الدم من أنفي وأنا أصلي مع الإمام، ماذا أفعل؟", "madhhab": "maliki", "expected_evidence": ["ومن رعف مع الإمام خرج فغسل الدم ثم بنى"], "style": "situation"}
+{"question": "هل يجوز سجود التلاوة بغير وضوء؟", "madhhab": "maliki", "expected_evidence": ["ولا يسجد السجدة في التلاوة إلا على وضوء"], "style": "direct"}
+{"question": "متى يبدأ المسافر في قصر الصلاة بعد خروجه؟", "madhhab": "maliki", "expected_evidence": ["ولا يقصر حتى يجاوز بيوت المصر"], "style": "paraphrase"}
+{"question": "هل تقصر صلاة المغرب في السفر؟", "madhhab": "maliki", "expected_evidence": ["إلا المغرب فلا يقصرها"], "style": "direct"}
+{"question": "سافرت ونويت البقاء أربعة أيام في مدينة، هل أقصر الصلاة؟", "madhhab": "maliki", "expected_evidence": ["وإن نوى المسافر إقامة أربعة أيام بموضع"], "style": "situation"}
+{"question": "ما حكم الذهاب إلى صلاة الجمعة؟", "madhhab": "maliki", "expected_evidence": ["والسعي إلى الجمعة فريضة"], "style": "paraphrase"}
+{"question": "ماذا يقرأ الإمام في ركعتي الجمعة؟", "madhhab": "maliki", "expected_evidence": ["يقرأ في الأولى بالجمعة ونحوها"], "style": "direct"}
+{"question": "هل في صلاة العيد أذان أو إقامة؟", "madhhab": "maliki", "expected_evidence": ["وليس فيها أذان ولا إقامة"], "style": "direct"}
+{"question": "ما صيغة التكبير بعد الصلوات في أيام منى؟", "madhhab": "maliki", "expected_evidence": ["والتكبير دبر الصلوات الله أكبر الله أكبر الله أكبر"], "style": "paraphrase"}
+{"question": "كيف تصلى صلاة طلب المطر؟", "madhhab": "maliki", "expected_evidence": ["فيصلي بالناس ركعتين يجهر فيهما بالقراءة"], "style": "paraphrase"}
+{"question": "أين يقف الإمام من الجنازة إذا كانت امرأة؟", "madhhab": "maliki", "expected_evidence": ["وفي المرأة عند منكبيها"], "style": "direct"}
+{"question": "هل يصلى على الشهيد الذي مات في المعركة؟", "madhhab": "maliki", "expected_evidence": ["ولا يغسل الشهيد في المعترك ولا يصلى عليه"], "style": "paraphrase"}
+{"question": "ما هو نصاب زكاة المال؟", "madhhab": "maliki", "out_of_scope": true, "style": "outside"}
+{"question": "ما هي مبطلات الصيام؟", "madhhab": "maliki", "out_of_scope": true, "style": "outside"}
+{"question": "كم مرة يطوف الحاج حول الكعبة؟", "madhhab": "maliki", "out_of_scope": true, "style": "outside"}
+{"question": "ما هي شروط عقد النكاح؟", "madhhab": "maliki", "out_of_scope": true, "style": "outside"}
+{"question": "كم عدة المطلقة؟", "madhhab": "maliki", "out_of_scope": true, "style": "outside"}
+{"question": "كيف يقسم الميراث بين الأبناء؟", "madhhab": "maliki", "out_of_scope": true, "style": "outside"}
+{"question": "ما حكم الربا في البنوك؟", "madhhab": "maliki", "out_of_scope": true, "style": "outside"}
+{"question": "ما حكم ذبيحة أهل الكتاب؟", "madhhab": "maliki", "out_of_scope": true, "style": "outside"}
+{"question": "ما هي كفارة اليمين؟", "madhhab": "maliki", "out_of_scope": true, "style": "outside"}
+{"question": "ما هي شروط الإمامة الكبرى للخليفة؟", "madhhab": "maliki", "out_of_scope": true, "style": "outside"}
+{"question": "ما حكم صيام الست من شوال؟", "madhhab": "maliki", "out_of_scope": true, "style": "outside"}
+{"question": "كيف تخرج زكاة الزروع؟", "madhhab": "maliki", "out_of_scope": true, "style": "outside"}
+{"question": "ما حكم بيع الكلب؟", "madhhab": "maliki", "out_of_scope": true, "style": "outside"}
+{"question": "ما حكم الاعتكاف في رمضان؟", "madhhab": "maliki", "out_of_scope": true, "style": "outside"}

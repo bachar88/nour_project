@@ -3,3 +3,4 @@
 fastapi>=0.115
 httpx>=0.27
 python-dotenv>=1.0
+nltk>=3.8                # Arabic root stemmer (ISRI) for BM25 keyword search

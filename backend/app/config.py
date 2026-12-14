@@ -30,6 +30,12 @@ class Source:
     title: str
     author: str
     madhhab: str
+    # How the text file is cut into chunks:
+    # "auto":  a blank line after an unfinished sentence is a page break and is glued back; units
+    #          are cut into ~chunk_target_chars chunks on ruling markers (Al-Risala, not cleaned yet).
+    # "lines": the file is cleaned by hand — a blank line separates paragraphs (what the reader
+    #          shows) and EVERY LINE IS ONE RULING = ONE CHUNK (Al-Akhdari).
+    chunking: str = "auto"
 
 
 @dataclass(frozen=True)
@@ -62,6 +68,11 @@ class Settings:
     max_k: int = _env("MAX_K", 3, int)
     min_cosine_score: float = _env("MIN_COSINE_SCORE", 0.45, float)  # best chunk below → abstain
     cosine_margin: float = _env("COSINE_MARGIN", 0.06, float)        # keep chunks within this of the best
+    # Hybrid search: BM25 keyword search merged with the vector search by RRF (benchmark: 70% → 80% of
+    # questions with the right ruling in the top 3). The "outside the books" gate stays on the cosine.
+    use_bm25: bool = _env("USE_BM25", True, bool)
+    bm25_stem: str = _env("BM25_STEM", "root")          # none | light | root (root was best on 100 questions)
+    bm25_weight: float = _env("BM25_WEIGHT", 1.0, float)  # how much BM25 counts against the vectors (1 = equal)
     max_context_chars: int = _env("MAX_CONTEXT_CHARS", 2200, int)
 
     # Learning loop: past corrections shown to the model as worked examples (app/learning.py).
@@ -78,7 +89,7 @@ class Settings:
         Source("risala", BACKEND_DIR / "data" / "al_risala.txt",
                "الرسالة", "ابن أبي زيد القيرواني", "maliki"),
         Source("akhdari", BACKEND_DIR / "data" / "al_akhdari.txt",
-               "مختصر الأخضري", "عبد الرحمن الأخضري", "maliki"),
+               "مختصر الأخضري", "عبد الرحمن الأخضري", "maliki", chunking="lines"),
     ))
 
     def missing(self) -> list[str]:

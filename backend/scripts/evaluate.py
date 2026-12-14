@@ -80,7 +80,7 @@ def main(argv=None, engine=None, store=None, sleep: float = 15.0) -> int:
     details = []
     for case in cases:
         r = open_engine.retrieve(case["question"], case.get("madhhab", "maliki"))
-        top = r["candidates"][0]["score"] if r["candidates"] else 0.0
+        top = r["top_score"] or 0.0
         details.append({"question": case["question"], "out_of_scope": bool(case.get("out_of_scope")),
                         "top_score": round(top, 4), "retrieval_hit": retrieval_hit(case, r["passages"])})
 

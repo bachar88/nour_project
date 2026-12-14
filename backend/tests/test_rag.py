@@ -15,7 +15,10 @@ def test_madhhab_filter(make_engine):
 
 def test_merge_removes_overlap(make_engine):
     e = make_engine()
-    unit_chunks = [c for c in e.corpus.chunks if c.metadata["unit_key"] == "akhdari-06-000"][:2]
+    # two chunks of one unit that share a segment (chunking="auto" overlaps by segment_overlap)
+    unit_chunks = next([a, b] for a, b in zip(e.corpus.chunks, e.corpus.chunks[1:])
+                       if a.metadata["unit_key"] == b.metadata["unit_key"]
+                       and b.metadata["seg_start"] < a.metadata["seg_end"])
     hits = [{"text": c.text, "metadata": c.metadata, "score": s} for c, s in zip(unit_chunks, (0.9, 0.8))]
     merged = e.merge_hits(hits)
     assert len(merged) == 1
