@@ -20,7 +20,7 @@ import math
 import re
 from collections import Counter
 
-from app.chunking import normalize_ar
+from .chunking import normalize_ar
 
 STOPWORDS = set("""
 من في على عن الى إلى ما ماذا بماذا لماذا هو هي هل كيف كم متى اين أين اي أي الذي التي الذين او أو ثم
