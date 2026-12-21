@@ -1,6 +1,8 @@
 """Supabase access through its REST API (PostgREST) with plain httpx — no heavy SDK.
 
-Tables and the match_chunks() function are defined in backend/supabase/schema.sql."""
+Tables and the match_chunks() function are defined in backend/supabase/schema.sql.
+With DB_SUFFIX (e.g. "_v2") the book tables and the search function get that suffix
+(supabase/schema_v2.sql), so a test index can live next to the live one."""
 from __future__ import annotations
 
 import httpx
@@ -23,6 +25,12 @@ class SupabaseStore:
             headers["Authorization"] = f"Bearer {key}"
         self.http = client or httpx.Client(
             base_url=settings.supabase_url.rstrip("/") + "/rest/v1", headers=headers, timeout=30)
+        self.suffix = settings.db_suffix
+
+    BOOK_TABLES = {"units", "chunks", "index_meta"}   # feedback / corrections are always shared
+
+    def _t(self, table: str) -> str:
+        return table + self.suffix if table in self.BOOK_TABLES else table
 
     # ---------- helpers ----------
     @staticmethod
@@ -35,7 +43,7 @@ class SupabaseStore:
         """PostgREST returns at most ~1000 rows per request: page with the Range header."""
         rows, start = [], 0
         while True:
-            r = self._check(self.http.get(f"/{table}", params=params,
+            r = self._check(self.http.get(f"/{self._t(table)}", params=params,
                                           headers={"Range-Unit": "items", "Range": f"{start}-{start + page - 1}"}))
             batch = r.json()
             rows.extend(batch)
@@ -48,31 +56,31 @@ class SupabaseStore:
         return self._select_all("units", {"select": "*", "order": "book_key.asc,bab_index.asc,number.asc"})
 
     def match(self, embedding, madhhab: str, count: int) -> list[dict]:
-        r = self._check(self.http.post("/rpc/match_chunks", json={
+        r = self._check(self.http.post(f"/rpc/match_chunks{self.suffix}", json={
             "query_embedding": vector_literal(embedding), "filter_madhhab": madhhab, "match_count": count}))
         return r.json()
 
     def ping(self) -> bool:
         """Cheap query used by /api/health?deep=1 (and the keep-alive job)."""
-        self._check(self.http.get("/index_meta", params={"select": "key", "limit": "1"}))
+        self._check(self.http.get(f"/{self._t('index_meta')}", params={"select": "key", "limit": "1"}))
         return True
 
     # ---------- writes (indexing script) ----------
     def upsert(self, table: str, rows: list[dict], batch: int = 200) -> None:
         for i in range(0, len(rows), batch):
-            self._check(self.http.post(f"/{table}", json=rows[i:i + batch],
+            self._check(self.http.post(f"/{self._t(table)}", json=rows[i:i + batch],
                                        headers={"Prefer": "resolution=merge-duplicates,return=minimal"}))
 
     def delete_where(self, table: str, **equals) -> None:
         """DELETE FROM table WHERE col1 = v1 AND ... (at least one filter, to never wipe a table by mistake)."""
         if not equals:
             raise ValueError("delete_where needs at least one filter")
-        self._check(self.http.delete(f"/{table}", params={k: f"eq.{v}" for k, v in equals.items()}))
+        self._check(self.http.delete(f"/{self._t(table)}", params={k: f"eq.{v}" for k, v in equals.items()}))
 
     # ---------- learning loop (tables in supabase/learning.sql) ----------
     def insert(self, table: str, row: dict) -> dict:
         """INSERT one row and return it (with its generated id)."""
-        r = self._check(self.http.post(f"/{table}", json=row, headers={"Prefer": "return=representation"}))
+        r = self._check(self.http.post(f"/{self._t(table)}", json=row, headers={"Prefer": "return=representation"}))
         return r.json()[0]
 
     def select(self, table: str, **params) -> list[dict]:
@@ -82,7 +90,7 @@ class SupabaseStore:
     def update(self, table: str, values: dict, **equals) -> None:
         if not equals:
             raise ValueError("update needs at least one filter")
-        self._check(self.http.patch(f"/{table}", json=values,
+        self._check(self.http.patch(f"/{self._t(table)}", json=values,
                                     params={k: f"eq.{v}" for k, v in equals.items()},
                                     headers={"Prefer": "return=minimal"}))
 
@@ -92,7 +100,7 @@ class SupabaseStore:
         return r.json()
 
     def get_meta(self, key: str) -> str | None:
-        r = self._check(self.http.get("/index_meta", params={"select": "value", "key": f"eq.{key}"}))
+        r = self._check(self.http.get(f"/{self._t('index_meta')}", params={"select": "value", "key": f"eq.{key}"}))
         rows = r.json()
         return rows[0]["value"] if rows else None
 

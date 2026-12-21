@@ -1,6 +1,7 @@
 """All settings in one place. Every value can be overridden with an environment variable
 (Vercel → Project → Settings → Environment Variables, or backend/.env for local runs)."""
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -70,6 +71,9 @@ class Settings:
     cosine_margin: float = _env("COSINE_MARGIN", 0.06, float)        # keep chunks within this of the best
     # Hybrid search: BM25 keyword search merged with the vector search by RRF (benchmark: 70% → 80% of
     # questions with the right ruling in the top 3). The "outside the books" gate stays on the cosine.
+    # Test copy of the book tables: "_v2" → units_v2, chunks_v2, index_meta_v2, match_chunks_v2
+    # (supabase/schema_v2.sql). Empty = the live tables. Lets a preview be tested without touching the site.
+    db_suffix: str = _env("DB_SUFFIX", "")
     use_bm25: bool = _env("USE_BM25", True, bool)
     bm25_stem: str = _env("BM25_STEM", "root")          # none | light | root (root was best on 100 questions)
     bm25_weight: float = _env("BM25_WEIGHT", 1.0, float)  # how much BM25 counts against the vectors (1 = equal)
@@ -91,6 +95,10 @@ class Settings:
         Source("akhdari", BACKEND_DIR / "data" / "al_akhdari.txt",
                "مختصر الأخضري", "عبد الرحمن الأخضري", "maliki", chunking="lines"),
     ))
+
+    def __post_init__(self):
+        if self.db_suffix and not re.fullmatch(r"_[a-z0-9]{1,20}", self.db_suffix):
+            raise ValueError(f"DB_SUFFIX must look like _v2, not {self.db_suffix!r}")
 
     def missing(self) -> list[str]:
         """Names of required environment variables that are not set."""
