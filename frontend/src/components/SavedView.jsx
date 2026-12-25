@@ -1,6 +1,7 @@
 import { Icon } from "./Icons.jsx";
 import { BOOK_STYLE } from "../highlight.jsx";
 import { useI18n } from "../i18n.jsx";
+import { Translation } from "./AnswerMessage.jsx";
 
 export default function SavedView({ saved, onOpen, onRemove }) {
   const { t, locale } = useI18n();
@@ -28,7 +29,7 @@ export default function SavedView({ saved, onOpen, onRemove }) {
                 <div key={i} className="saved-ev">
                   <span className={`tag small ${BOOK_STYLE[p?.book_key] || "tag-maroon"}`}>{p?.book}</span>
                   <p className="source-text" dir="rtl" lang="ar">«{ev.quote}»</p>
-                  {ev.translation && <p className="translation" dir="auto">{ev.translation}</p>}
+                  {ev.translation && <Translation value={ev.translation} />}
                   <button className="link" onClick={() => onOpen({
                     bookKey: p.book_key, babIndex: p.bab_index, unitKey: ev.unit_key, spans: ev.spans,
                   })}>{t("openInBook")}</button>

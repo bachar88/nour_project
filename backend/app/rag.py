@@ -8,6 +8,7 @@ import time
 from .bm25 import BM25, rrf
 from .chunking import Corpus, find_quote_spans, normalize_ar
 from . import learning
+from .glossary import glossary_prompt
 from .config import Settings
 
 log = logging.getLogger("nour.rag")
@@ -32,7 +33,8 @@ SYSTEM_PROMPT = f"""أنت مساعد يستخرج الأحكام من نصوص 
 الدليل: «نص منقول حرفيًا» [رقم المقطع]
 الدليل: «نص منقول حرفيًا» [رقم المقطع] (عند الحاجة)"""
 QUOTE_RE = re.compile(r"«([^»]+)»\s*(?:\[(\d+)\])?")
-TRANSLATION_RE = re.compile(r"\s*\(([^()]{3,800})\)")   # "(translation)" right after «quote» [n]
+# "(translation)" right after «quote» [n]; it may contain one level of parentheses, e.g. (makruh)
+TRANSLATION_RE = re.compile(r"\s*\(((?:[^()]|\([^()]*\)){3,1500})\)")
 
 # Answer language. The labels «الجواب:» / «الدليل:» and the Arabic quotes never change (the quote check
 # needs them); the explanation is written in the chosen language and each quote gets a translation.
@@ -169,6 +171,9 @@ class RagEngine:
         if LANGUAGES.get(lang):
             en, ar = LANGUAGES[lang]
             user += "\n\n" + LANG_INSTRUCTION.format(en=en, ar=ar)
+            terms = glossary_prompt(" ".join(p["text"] for p in passages), lang)
+            if terms:
+                user += "\n\n" + terms
         if examples:
             user = (EXAMPLES_HEADER + "\n\n" + "\n\n---\n\n".join(examples) + "\n\n=====\n\n" + user)
         return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
@@ -269,7 +274,11 @@ class RagEngine:
             batches.append(cur)
         for batch in batches:
             user = "\n\n".join(f"[{i}] {t}" for i, t in enumerate(batch, 1))
-            raw, _ = self.llm.complete([{"role": "system", "content": TRANSLATE_PROMPT.format(en=en)},
+            system = TRANSLATE_PROMPT.format(en=en)
+            terms = glossary_prompt(" ".join(batch), lang)
+            if terms:
+                system += "\n\n" + terms
+            raw, _ = self.llm.complete([{"role": "system", "content": system},
                                         {"role": "user", "content": user}], max_tokens=4096)
             parts = {int(m.group(1)): m.group(2).strip()
                      for m in re.finditer(r"\[(\d+)\]\s*(.*?)(?=\n\s*\[\d+\]|\Z)", raw, re.S)}

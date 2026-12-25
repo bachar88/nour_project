@@ -34,13 +34,14 @@ function useTranslations(texts, lang, enabled = true) {
   return Object.fromEntries(wanted.map((t) => [t, cache.get(`${lang}|${t}`) ?? null]));
 }
 
-function Translation({ value }) {
+export function Translation({ value }) {
   const { t } = useI18n();
   if (value === undefined) return null;
   return (
-    <p className={`translation ${value ? "" : "muted"}`} dir="auto">
-      {value === null ? t("translating") : value === false ? t("translationFailed") : value}
-    </p>
+    <div className={`translation ${value ? "" : "muted"}`}>
+      <p dir="auto">{value === null ? t("translating") : value === false ? t("translationFailed") : value}</p>
+      {value && <small>{t("translationNote")}</small>}
+    </div>
   );
 }
 
