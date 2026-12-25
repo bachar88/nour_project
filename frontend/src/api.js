@@ -1,5 +1,7 @@
 // All calls to the FastAPI backend. In dev, Vite proxies /api → http://localhost:8000.
 // In production set VITE_API_URL (e.g. https://nour-api.example.com).
+import { tr } from "./i18n.jsx";
+
 const BASE = import.meta.env.VITE_API_URL || "";
 
 async function request(path, options = {}) {
@@ -10,7 +12,7 @@ async function request(path, options = {}) {
       ...options,
     });
   } catch {
-    throw new Error("تعذّر الاتصال بالخادم. تأكد من تشغيل الـ backend.");
+    throw new Error(tr("err.connect"));
   }
   if (!res.ok) {
     let detail = "";
@@ -19,7 +21,7 @@ async function request(path, options = {}) {
     } catch {
       /* not JSON */
     }
-    throw new Error(typeof detail === "string" && detail ? detail : `خطأ من الخادم (${res.status})`);
+    throw new Error(typeof detail === "string" && detail ? detail : tr("err.server", { status: res.status }));
   }
   return res.json();
 }
@@ -29,8 +31,11 @@ export const api = {
   madhahib: () => request("/api/madhahib"),
   books: (madhhab) => request(`/api/books?madhhab=${encodeURIComponent(madhhab)}`),
   bab: (bookKey, babIndex) => request(`/api/books/${bookKey}/babs/${babIndex}`),
-  ask: (question, madhhab) =>
-    request("/api/ask", { method: "POST", body: JSON.stringify({ question, madhhab }) }),
+  ask: (question, madhhab, lang = "ar") =>
+    request("/api/ask", { method: "POST", body: JSON.stringify({ question, madhhab, lang }) }),
+  // translation of the Arabic passages / quotes (lang: "en" | "fr")
+  translate: (texts, lang) =>
+    request("/api/translate", { method: "POST", body: JSON.stringify({ texts, lang }) }),
   // 👍 / 👎 under an answer, optionally with the correct sentence picked in the reader
   feedback: (payload) => request("/api/feedback", { method: "POST", body: JSON.stringify(payload) }),
 };

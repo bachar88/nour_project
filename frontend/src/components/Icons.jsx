@@ -16,6 +16,7 @@ export const Icon = {
   Bookmark: (p) => (<svg {...base} {...p}><path d="M6 4h12v17l-6-4-6 4z" /></svg>),
   BookmarkFilled: (p) => (<svg {...base} {...p}><path d="M6 4h12v17l-6-4-6 4z" fill="currentColor" /></svg>),
   Search: (p) => (<svg {...base} {...p}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>),
+  Globe: (p) => (<svg {...base} {...p}><circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z" /></svg>),
   Send: (p) => (<svg {...base} {...p}><path d="M20 4L3 11l7 2 2 7z" /><path d="M10 13l10-9" /></svg>),
   BookOpen: (p) => (<svg {...base} {...p}><path d="M12 7c-2-1.6-4.7-2-8-2v13c3.3 0 6 .4 8 2 2-1.6 4.7-2 8-2V5c-3.3 0-6 .4-8 2z" /><path d="M12 7v13" /></svg>),
   ArrowBack: (p) => (<svg {...base} {...p}><path d="M5 12h14M13 6l6 6-6 6" /></svg>),

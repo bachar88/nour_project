@@ -229,10 +229,22 @@ export const api = {
     };
   },
   feedback: async () => ({ id: null, status: "preview" }), // preview build: nothing is stored
-  ask: async (question, madhhab) => {
+  // preview build: translation by Claude when the page may use it, else none
+  translate: async (texts, lang) => {
+    const sample = await getSample();
+    if (!sample) return { lang, translations: texts.map(() => "") };
+    const name = lang === "fr" ? "French" : "English";
+    const res = await sample(`Translate each numbered Arabic Maliki fiqh text into ${name}, faithfully, ` +
+      `without adding anything. Answer only with the translations, each starting with its number: [1] …\n\n` +
+      texts.map((t, i) => `[${i + 1}] ${t}`).join("\n\n"), { cache: false });
+    const parts = {};
+    for (const m of res.text.matchAll(/\[(\d+)\]\s*([\s\S]*?)(?=\n\s*\[\d+\]|$)/g)) parts[m[1]] = m[2].trim();
+    return { lang, translations: texts.map((_, i) => parts[i + 1] || "") };
+  },
+  ask: async (question, madhhab, lang = "ar") => {
     const t0 = performance.now();
     const passages = retrieve(question).passages.map(publicPassage);
-    const base = { question, madhhab, answer: ABSTAIN_TEXT, raw: "", evidence: [], grounding: "n/a",
+    const base = { question, madhhab, lang: "ar", answer: ABSTAIN_TEXT, raw: "", evidence: [], grounding: "n/a",
       abstained: null, passages, tokens: 0 };
     if (!passages.length) return { ...base, abstained: "retrieval" };
     const { raw } = await generate(question, passages);

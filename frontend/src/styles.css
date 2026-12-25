@@ -327,3 +327,17 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .reader-list.picking .unit-text { cursor: text; }
 .reader-list.picking .unit-text::selection, .reader-list.picking .unit-text *::selection { background: #f3c9d4; }
 .picked .link { align-self: flex-start; }
+
+/* ---- language selector & translations ---- */
+.lang-select { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.lang-select select {
+  font: inherit; color: var(--ink, inherit); background: transparent; border: 1px solid var(--line);
+  border-radius: 10px; padding: 6px 10px; cursor: pointer;
+}
+.translation, .passages p.translation {
+  margin: 4px 0 0; font-family: var(--font-ui); font-size: .92rem; line-height: 1.6; color: var(--muted);
+  border-inline-start: 3px solid var(--line); padding-inline-start: 10px;
+}
+[dir="ltr"] .ltr-mirror { transform: scaleX(-1); }
+[dir="rtl"] .rtl-mirror { transform: scaleX(-1); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

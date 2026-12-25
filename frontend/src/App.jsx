@@ -7,11 +7,13 @@ import ChatPanel from "./components/ChatPanel.jsx";
 import ReaderPanel from "./components/ReaderPanel.jsx";
 import LibraryView from "./components/LibraryView.jsx";
 import SavedView from "./components/SavedView.jsx";
+import { useI18n } from "./i18n.jsx";
 
 const FALLBACK_MADHAHIB = [{ key: "maliki", label: "مالكي", available: true }];
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 export default function App() {
+  const { lang } = useI18n();
   const [view, setView] = useState("chat");
   const [health, setHealth] = useState(null); // null = loading, false = offline
   const [madhahib, setMadhahib] = useState(FALLBACK_MADHAHIB);
@@ -39,7 +41,7 @@ export default function App() {
     setMessages((m) => [...m, { id: uid(), role: "user", text: question, time: now }]);
     setLoading(true);
     try {
-      const result = await api.ask(question, madhhab);
+      const result = await api.ask(question, madhhab, lang);
       setMessages((m) => [...m, { id: uid(), role: "assistant", question, result, time: new Date().toISOString() }]);
     } catch (e) {
       setMessages((m) => [...m, { id: uid(), role: "error", text: e.message, time: new Date().toISOString() }]);

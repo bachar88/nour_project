@@ -62,6 +62,12 @@ def engine(request: Request):
 class AskRequest(BaseModel):
     question: str = Field(min_length=2, max_length=500)
     madhhab: str = "maliki"
+    lang: Literal["ar", "en", "fr"] = "ar"    # language of the explanation (quotes stay Arabic)
+
+
+class TranslateRequest(BaseModel):
+    texts: list[str] = Field(min_length=1, max_length=8)
+    lang: Literal["en", "fr"]
 
 
 class FeedbackRequest(BaseModel):
@@ -127,9 +133,22 @@ def ask(request: Request, body: AskRequest):
     if not any(m["key"] == body.madhhab and m["available"] for m in MADHAHIB):
         raise HTTPException(400, "هذا المذهب غير متاح بعد")
     try:
-        return engine(request).ask(body.question.strip(), body.madhhab)
+        return engine(request).ask(body.question.strip(), body.madhhab, body.lang)
     except RuntimeError as exc:  # upstream service error (rate limit, bad key, ...)
         log.exception("ask failed")
+        raise HTTPException(503, str(exc)) from exc
+
+
+@app.post("/api/translate")
+def translate(request: Request, body: TranslateRequest):
+    """Translation of the Arabic passages shown under an answer (the Arabic is always shown too)."""
+    texts = [t.strip() for t in body.texts]
+    if any(not t or len(t) > 2000 for t in texts) or sum(map(len, texts)) > 6000:
+        raise HTTPException(422, "texts must be 1-2000 characters each, 6000 in total")
+    try:
+        return {"lang": body.lang, "translations": engine(request).translate(texts, body.lang)}
+    except RuntimeError as exc:
+        log.exception("translate failed")
         raise HTTPException(503, str(exc)) from exc
 
 

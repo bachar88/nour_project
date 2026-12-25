@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { Icon } from "./Icons.jsx";
 import { Highlighted } from "../highlight.jsx";
+import { useI18n } from "../i18n.jsx";
 
 // Shows a whole bab as numbered cards; the cited unit is highlighted and scrolled into view.
 // Pick mode (`picking`): the user selects the correct sentence in one card and confirms it.
 export default function ReaderPanel({ target, onClose, onNavigate, picking = false, onPicked, onCancelPick }) {
+  const { t } = useI18n();
   const [bab, setBab] = useState(null);
   const [error, setError] = useState("");
   const [pickError, setPickError] = useState("");
@@ -28,9 +30,9 @@ export default function ReaderPanel({ target, onClose, onNavigate, picking = fal
 
   function confirmPick() {
     const s = lastSel.current;
-    if (!s || s.quote.split(" ").length < 3) return setPickError("حدّد جملة كاملة (ثلاث كلمات على الأقل).");
-    if (!s.unitKey) return setPickError("حدّد الجملة داخل مقطع واحد.");
-    if (s.quote.length > 800) return setPickError("التحديد طويل جدًا: اكتفِ بالجملة التي تجيب عن السؤال.");
+    if (!s || s.quote.split(" ").length < 3) return setPickError(t("reader.errShort"));
+    if (!s.unitKey) return setPickError(t("reader.errUnit"));
+    if (s.quote.length > 800) return setPickError(t("reader.errLong"));
     setPickError("");
     window.getSelection()?.removeAllRanges();
     lastSel.current = null;
@@ -60,37 +62,38 @@ export default function ReaderPanel({ target, onClose, onNavigate, picking = fal
   const loadingOther = bab && (bab.book_key !== target.bookKey || bab.bab_index !== target.babIndex);
 
   return (
-    <section className="panel reader" aria-label="قارئ المصدر">
+    <section className="panel reader" aria-label={t("reader.label")}>
       <header className="reader-head">
         <div className="crumbs">
           <Icon.BookOpen />
           {bab ? (
             <>
-              <span>{bab.book}</span>
-              <Icon.ChevronLeft width={14} height={14} />
-              <span className="current">{bab.bab_title}</span>
+              <bdi>{bab.book}</bdi>
+              <Icon.ChevronLeft width={14} height={14} className="ltr-mirror" />
+              <bdi className="current">{bab.bab_title}</bdi>
             </>
           ) : <span>…</span>}
         </div>
         <button className="btn btn-ghost" onClick={onClose}>
-          رجوع <Icon.ArrowBack width={16} height={16} style={{ transform: "scaleX(-1)" }} />
+          {t("reader.back")} <Icon.ArrowBack width={16} height={16} className="rtl-mirror" />
         </button>
       </header>
 
       {picking && (
         <div className="pick-banner" role="status">
-          <p><Icon.Cursor width={16} height={16} /> حدّد بالفأرة (أو بإصبعك) الجملة التي تجيب عن السؤال، ثم اضغط «اعتمد هذه الجملة».</p>
+          <p><Icon.Cursor width={16} height={16} /> {t("reader.pick")}</p>
           {pickError && <p className="pick-error">{pickError}</p>}
           <div className="pick-actions">
-            <button className="btn btn-primary" onClick={confirmPick}>اعتمد هذه الجملة</button>
-            <button className="btn btn-ghost" onClick={onCancelPick}>إلغاء</button>
+            <button className="btn btn-primary" onClick={confirmPick}>{t("reader.confirm")}</button>
+            <button className="btn btn-ghost" onClick={onCancelPick}>{t("cancel")}</button>
           </div>
         </div>
       )}
 
-      <div className={`reader-list ${loadingOther ? "fading" : ""} ${picking ? "picking" : ""}`} ref={listRef}>
+      <div className={`reader-list ${loadingOther ? "fading" : ""} ${picking ? "picking" : ""}`} ref={listRef}
+           dir="rtl" lang="ar">
         {error && <p className="msg error"><Icon.Alert /> {error}</p>}
-        {!bab && !error && <p className="muted center">جارٍ التحميل…</p>}
+        {!bab && !error && <p className="muted center">{t("loading")}</p>}
         {bab?.units.map((u) => {
           const focused = u.key === target.unitKey;
           return (
@@ -102,9 +105,9 @@ export default function ReaderPanel({ target, onClose, onNavigate, picking = fal
               <p className="unit-text" data-unit-key={u.key}>
                 {focused ? <Highlighted text={u.text} spans={target.spans || []} /> : u.text}
               </p>
-              <footer className="unit-foot">{bab.book} — رقم {u.number}</footer>
+              <footer className="unit-foot">{bab.book} — {u.number}</footer>
               {focused && target.spans?.length > 0 && (
-                <span className="unit-note"><Icon.Sparkle width={14} height={14} /> موضع الدليل المقتبس</span>
+                <span className="unit-note"><Icon.Sparkle width={14} height={14} /> {t("reader.quoteSpot")}</span>
               )}
             </article>
           );
@@ -115,11 +118,11 @@ export default function ReaderPanel({ target, onClose, onNavigate, picking = fal
         <footer className="pager">
           <button className="btn btn-outline" disabled={bab.prev === null}
                   onClick={() => onNavigate({ bookKey: bab.book_key, babIndex: bab.prev })}>
-            <Icon.ChevronRight width={16} height={16} /> الباب السابق
+            <Icon.ChevronRight width={16} height={16} className="ltr-mirror" /> {t("reader.prev")}
           </button>
           <button className="btn btn-outline" disabled={bab.next === null}
                   onClick={() => onNavigate({ bookKey: bab.book_key, babIndex: bab.next })}>
-            الباب التالي <Icon.ChevronLeft width={16} height={16} />
+            {t("reader.next")} <Icon.ChevronLeft width={16} height={16} className="ltr-mirror" />
           </button>
         </footer>
       )}

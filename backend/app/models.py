@@ -55,9 +55,9 @@ class GroqLLM:
         self.s = settings
         self.http = client or httpx.Client(timeout=90, headers={"Authorization": f"Bearer {settings.groq_api_key}"})
 
-    def complete(self, messages: list[dict]) -> tuple[str, int]:
+    def complete(self, messages: list[dict], max_tokens: int | None = None) -> tuple[str, int]:
         payload = {"model": self.s.groq_model, "messages": messages,
-                   "temperature": self.s.temperature, "max_completion_tokens": self.s.max_tokens}
+                   "temperature": self.s.temperature, "max_completion_tokens": max_tokens or self.s.max_tokens}
         if self.s.groq_model.startswith("openai/gpt-oss"):
             # Reasoning model: keep the thinking short and leave it out of the reply, so parse_answer only
             # sees «الجواب: … الدليل: «…»». (Groq: `reasoning_format` is not supported for GPT-OSS;

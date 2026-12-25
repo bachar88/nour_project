@@ -32,6 +32,21 @@ SYSTEM_PROMPT = f"""أنت مساعد يستخرج الأحكام من نصوص 
 الدليل: «نص منقول حرفيًا» [رقم المقطع]
 الدليل: «نص منقول حرفيًا» [رقم المقطع] (عند الحاجة)"""
 QUOTE_RE = re.compile(r"«([^»]+)»\s*(?:\[(\d+)\])?")
+TRANSLATION_RE = re.compile(r"\s*\(([^()]{3,800})\)")   # "(translation)" right after «quote» [n]
+
+# Answer language. The labels «الجواب:» / «الدليل:» and the Arabic quotes never change (the quote check
+# needs them); the explanation is written in the chosen language and each quote gets a translation.
+LANGUAGES = {"ar": None, "en": ("English", "الإنجليزية"), "fr": ("French", "الفرنسية")}
+LANG_INSTRUCTION = (
+    "لغة الجواب: اكتب ما بعد «الجواب:» باللغة {ar}. أبقِ الكلمتين «الجواب:» و«الدليل:» كما هما، "
+    "وانقل كل دليل «…» بالعربية حرفيًا من المقاطع، ثم أضف بعد رقم المقطع ترجمته إلى {ar} بين قوسين ( ).\n"
+    "Answer language: write the text after «الجواب:» in {en}. Keep each quotation «…» in Arabic exactly as in "
+    "the passages, then add its {en} translation in parentheses after the passage number.")
+TRANSLATE_PROMPT = (
+    "You translate classical Arabic texts of Maliki fiqh into {en}. Translate each numbered text faithfully and "
+    "completely, sentence by sentence. Do not add explanations, rulings or words that are not in the text. "
+    "Keep technical terms clear; you may add the Arabic term in parentheses the first time it appears. "
+    "Answer only with the translations, each starting with its number in brackets: [1] …")
 EXAMPLES_HEADER = ("أمثلة محلولة من تصحيحات سابقة لأسئلة مشابهة، لتوضيح طريقة اختيار الدليل فقط. "
                    "لا تنقل منها شيئًا: انقل الدليل من المقاطع المرقّمة وحدها.")
 ANSWER_RE = re.compile(r"الجواب\s*:\s*(.*?)(?=\n\s*الدليل\s*:|$)", re.S)
@@ -145,11 +160,15 @@ class RagEngine:
 
     # ---------- generation ----------
     @staticmethod
-    def build_messages(query: str, passages: list[dict], examples: list[str] | None = None) -> list[dict]:
+    def build_messages(query: str, passages: list[dict], examples: list[str] | None = None,
+                       lang: str = "ar") -> list[dict]:
         ctx = "\n\n".join(
             f"[{i}] ({p['metadata']['book']} — {p['metadata']['bab_title']})\n{p['text']}"
             for i, p in enumerate(passages, 1))
         user = f"المقاطع:\n{ctx}\n\nالسؤال: {query}"
+        if LANGUAGES.get(lang):
+            en, ar = LANGUAGES[lang]
+            user += "\n\n" + LANG_INSTRUCTION.format(en=en, ar=ar)
         if examples:
             user = (EXAMPLES_HEADER + "\n\n" + "\n\n---\n\n".join(examples) + "\n\n=====\n\n" + user)
         return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
@@ -175,7 +194,9 @@ class RagEngine:
         m = ANSWER_RE.search(raw)
         answer = (m.group(1) if m else QUOTE_RE.split(raw)[0]).strip() or raw.strip()
         evidence, statuses = [], []
-        for quote, num in QUOTE_RE.findall(raw):
+        for match in QUOTE_RE.finditer(raw):
+            quote, num = match.group(1), match.group(2)
+            tr = TRANSLATION_RE.match(raw, match.end())
             order = list(range(len(passages)))
             if num and 1 <= int(num) <= len(passages):
                 order.remove(int(num) - 1)
@@ -186,7 +207,8 @@ class RagEngine:
                     found = i
                     break
             ev = {"quote": quote.strip(), "passage": (found + 1) if found is not None else (int(num) if num else None),
-                  "found": found is not None, "unit_key": None, "spans": []}
+                  "found": found is not None, "unit_key": None, "spans": [],
+                  "translation": tr.group(1).strip() if tr else None}
             if found is not None:
                 key = passages[found]["metadata"]["unit_key"]
                 ev["unit_key"] = key
@@ -199,11 +221,11 @@ class RagEngine:
             grounding = "grounded" if all(statuses) else "not_found"
         return answer, evidence, grounding
 
-    def ask(self, question: str, madhhab: str = "maliki") -> dict:
+    def ask(self, question: str, madhhab: str = "maliki", lang: str = "ar") -> dict:
         t0 = time.time()
         r = self.retrieve(question, madhhab)
         passages = r["passages"]
-        result = {"question": question, "madhhab": madhhab, "answer": ABSTAIN_TEXT, "raw": "",
+        result = {"question": question, "madhhab": madhhab, "lang": lang, "answer": ABSTAIN_TEXT, "raw": "",
                   "evidence": [], "grounding": "n/a", "abstained": None,
                   "passages": [self._public_passage(p) for p in passages], "tokens": 0, "corrections_used": [],
                   "top_score": round(r["top_score"], 4) if r["top_score"] is not None else None}
@@ -219,7 +241,7 @@ class RagEngine:
                     log.warning("learning.format_example is not written yet: examples skipped")
                     break
             result["corrections_used"] = [c["id"] for c in used][:len(examples)]
-            raw, tokens = self.llm.complete(self.build_messages(question, passages, examples))
+            raw, tokens = self.llm.complete(self.build_messages(question, passages, examples, lang))
             result.update(raw=raw, tokens=tokens)
             if normalize_ar(ABSTAIN_TEXT[:20]) in normalize_ar(raw):
                 result["abstained"] = "model"
@@ -227,6 +249,36 @@ class RagEngine:
                 result["answer"], result["evidence"], result["grounding"] = self.parse_answer(raw, passages)
         result["elapsed"] = round(time.time() - t0, 3)
         return result
+
+    # ---------- translation of the Arabic passages (المراجع) ----------
+    def translate(self, texts: list[str], lang: str, batch_chars: int = 2500) -> list[str]:
+        """Faithful translation of Arabic passages into `lang` ("en" | "fr"), one per text.
+        Cached per (language, text) while the instance stays warm, so a passage is paid for once."""
+        if not LANGUAGES.get(lang):
+            raise ValueError(f"no translation for {lang!r}")
+        en, _ = LANGUAGES[lang]
+        cache = self.__dict__.setdefault("_translations", {})
+        todo = list(dict.fromkeys(t for t in texts if (lang, t) not in cache))
+        batches, cur = [], []
+        for t in todo:   # several texts per call, but keep each call's output short
+            if cur and sum(map(len, cur)) + len(t) > batch_chars:
+                batches.append(cur)
+                cur = []
+            cur.append(t)
+        if cur:
+            batches.append(cur)
+        for batch in batches:
+            user = "\n\n".join(f"[{i}] {t}" for i, t in enumerate(batch, 1))
+            raw, _ = self.llm.complete([{"role": "system", "content": TRANSLATE_PROMPT.format(en=en)},
+                                        {"role": "user", "content": user}], max_tokens=4096)
+            parts = {int(m.group(1)): m.group(2).strip()
+                     for m in re.finditer(r"\[(\d+)\]\s*(.*?)(?=\n\s*\[\d+\]|\Z)", raw, re.S)}
+            if len(batch) == 1 and not parts:
+                parts = {1: raw.strip()}
+            for i, t in enumerate(batch, 1):
+                if parts.get(i):
+                    cache[(lang, t)] = parts[i]
+        return [cache.get((lang, t), "") for t in texts]
 
     def _public_passage(self, p: dict) -> dict:
         m = p["metadata"]

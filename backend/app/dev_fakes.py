@@ -72,15 +72,21 @@ class FakeLLM:
         self.mode = mode
         self.calls = 0
 
-    def complete(self, messages):
+    def complete(self, messages, max_tokens=None):
         self.calls += 1
         user = messages[-1]["content"]
+        if messages[0]["content"].startswith("You translate"):   # /api/translate in demo mode
+            n = user.count("\n\n") + 1
+            return "\n".join(f"[{i}] (demo) translation of text {i}" for i in range(1, n + 1)), 10
         first = user.split("[1]", 1)[1].split(")\n", 1)[1].split("\n\n")[0]
         if self.mode == "abstain":
             return "لم يرد في النص ما يجيب عن هذا السؤال.", 10
         if self.mode == "invent":
             return "الجواب: حكم مخترع.\nالدليل: «هذا كلام غير موجود في المقطع أصلا» [1]", 50
         quote = " ".join(first.split()[:12])
+        if "Answer language: write the text after «الجواب:» in " in user:   # en / fr
+            return (f"الجواب: (demo) answer generated from the first passage without a language model.\n"
+                    f"الدليل: «{quote}» [1] (demo translation of the quotation)"), 50
         return (f"الجواب: (وضع تجريبي) هذا جواب مولَّد آليًا من المقطع الأول دون نموذج لغوي.\n"
                 f"الدليل: «{quote}» [1]"), 50
 

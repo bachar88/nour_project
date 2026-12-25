@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Icon } from "./Icons.jsx";
 import { BOOK_STYLE } from "../highlight.jsx";
+import { useI18n } from "../i18n.jsx";
 
 export default function LibraryView({ madhhab, onOpen, active }) {
+  const { t } = useI18n();
   const [books, setBooks] = useState(null);
   const [error, setError] = useState("");
 
@@ -13,10 +15,10 @@ export default function LibraryView({ madhhab, onOpen, active }) {
 
   return (
     <section className="panel library">
-      <h2 className="panel-title"><Icon.Library /> مكتبتي</h2>
+      <h2 className="panel-title"><Icon.Library /> {t("library.title")}</h2>
       {error && <p className="msg error"><Icon.Alert /> {error}</p>}
-      {!books && !error && <p className="muted center">جارٍ التحميل…</p>}
-      <div className="books">
+      {!books && !error && <p className="muted center">{t("loading")}</p>}
+      <div className="books" dir="rtl" lang="ar">
         {books?.map((b) => (
           <div key={b.key} className="book">
             <div className="book-head">
