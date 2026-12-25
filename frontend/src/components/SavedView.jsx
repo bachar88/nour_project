@@ -16,7 +16,7 @@ export default function SavedView({ saved, onOpen, onRemove }) {
         {saved.map((item) => (
           <article key={item.id} className="saved-card">
             <header>
-              <h3 dir="auto">{item.question}</h3>
+              <h3 dir="auto">{item.shown || item.question}</h3>
               <button className="icon-btn" onClick={() => onRemove(item.id)} aria-label={t("saved.remove")}>
                 <Icon.Trash width={18} height={18} />
               </button>

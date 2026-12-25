@@ -47,7 +47,7 @@ export default function ChatPanel({
             <p>{before}<b>{risala}</b>{middle}<b>{akhdari}</b>{after}</p>
             <div className="suggestions">
               {SUGGESTIONS.map((s) => (
-                <button key={s.ar} className="suggestion" onClick={() => onAsk(s.ar)}>{s[lang] || s.ar}</button>
+                <button key={s.ar} className="suggestion" onClick={() => onAsk(s.ar, s[lang] || s.ar)}>{s[lang] || s.ar}</button>
               ))}
             </div>
           </div>

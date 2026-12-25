@@ -35,14 +35,16 @@ export default function App() {
 
   const savedIds = useMemo(() => new Set(saved.map((s) => s.id)), [saved]);
 
-  async function ask(question) {
+  // `question` is searched; `shown` is what the chat displays (a suggestion clicked in French is
+  // shown in French but searched in Arabic, the language of the books).
+  async function ask(question, shown = question) {
     setView("chat");
     const now = new Date().toISOString();
-    setMessages((m) => [...m, { id: uid(), role: "user", text: question, time: now }]);
+    setMessages((m) => [...m, { id: uid(), role: "user", text: shown, time: now }]);
     setLoading(true);
     try {
       const result = await api.ask(question, madhhab, lang);
-      setMessages((m) => [...m, { id: uid(), role: "assistant", question, result, time: new Date().toISOString() }]);
+      setMessages((m) => [...m, { id: uid(), role: "assistant", question, shown, result, time: new Date().toISOString() }]);
     } catch (e) {
       setMessages((m) => [...m, { id: uid(), role: "error", text: e.message, time: new Date().toISOString() }]);
     } finally {
@@ -53,7 +55,7 @@ export default function App() {
   function toggleSave(msg) {
     setSaved((list) => (list.some((s) => s.id === msg.id)
       ? list.filter((s) => s.id !== msg.id)
-      : [{ id: msg.id, question: msg.question, result: msg.result, time: msg.time }, ...list]));
+      : [{ id: msg.id, question: msg.question, shown: msg.shown, result: msg.result, time: msg.time }, ...list]));
   }
 
   function newChat() {
